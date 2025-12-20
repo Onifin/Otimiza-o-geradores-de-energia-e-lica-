@@ -1,82 +1,53 @@
-# import numpy as np
-# import matplotlib.pyplot as plt
 
-# def z(x, y):
-#     return -x * np.sin(np.sqrt(np.abs(x))) - y * np.sin(np.sqrt(np.abs(y)))
+from utils import plot_3d_surface
 
-# def r(x, y):
-#     return 100 * (y - x**2)**2 + (1 - x)**2
-
-# def w3(x, y):
-#     return -(z(x, y) - r(x, y))
-
-# grid_bounds = (-500, 500)
-
-# x = np.linspace(grid_bounds[0], grid_bounds[1], 400)
-# y = np.linspace(grid_bounds[0], grid_bounds[1], 400)
-# X, Y = np.meshgrid(x, y)
-# X = X/250
-# Y = Y/250
-
-# Z = w3(X, Y)
+from psov3 import restrict_dynamic_PSO
+from objective_functions import w3
 
 
-# fig = plt.figure(figsize=(10, 7))
-# ax = fig.add_subplot(111, projection='3d')
-# ax.plot_surface(X, Y, Z, cmap='viridis', edgecolor='none')
-# ax.set_title('3D Surface Plot of w3(x, y)')
-# ax.set_xlabel('X axis')
-# ax.set_ylabel('Y axis')
-# ax.set_zlabel('w3(x, y)')
-# plt.show()
+def func(x, y):
+    # Calcula o valor original (que vai de 0 a 4600)
+    valor_original = -w3(x, y) + 4000
+    
+    # Aplica a escala para transformar em 0 a 800 em watts/m²
+    valor_corrigido = valor_original * (600 / 4600) + 200
 
+    # Em watts area varrida por gerador 5281 m²
+    valor_watts = valor_corrigido*5281
 
-import numpy as np
-import matplotlib.pyplot as plt
-from matplotlib import cm
+    # Preço da energia 175*1e-6 reais por watts hora 
+    # Tempo de operação 20 anos, 365 dias por ano, 24 horas por dia
+    valor_reais = valor_watts*360*1e-6*365*20*24  
 
-from pso import rastrigin, generate_particles, calculate_speed
+    return valor_reais
 
-# Geração de partículas iniciais para demonstração
-particulas = generate_particles(10, 2, (-5.12, 5.12))
+melhor_ponto, particulas = restrict_dynamic_PSO(
+    func=func,
+    num_particles_start=30,
+    num_particles_end=10,
+    dimensions=2,
+    bounds=(-500, 500),
+    iterations=100,
+    w_start=0.2,
+    w_end=0.2,
+    c1=0.7,
+    c2=0.5,
+    c3_start=0,
+    c3_end=0,
+    side_limits=(1.64, 16.4),
+    exploration_iterations=30,
+    exploration_relocate_ratio=0.5,
+    master_particle=[500, -500],  # Posição da partícula mestra
+    c_master=100000,  # Coeficiente de penalização por distância 
+    conflict_strategy="push_out_best_edge"
+)
 
-# # 1. Configuração do Espaço de Busca
-# # O padrão é geralmente entre -5.12 e 5.12
-# x = np.linspace(-5.12, 5.12, 100)
-# y = np.linspace(-5.12, 5.12, 100)
-
-# # Cria uma malha (grid) combinando todos os pontos de X com Y
-# X, Y = np.meshgrid(x, y)
-
-# # 2. Calcula a "Altura" (Z) para cada ponto
-# Z = rastrigin(X, Y)
-
-# # 3. Plotagem 3D
-# fig = plt.figure(figsize=(10, 7))
-# ax = fig.add_subplot(111, projection='3d')
-
-# # Cria a superfície
-# surf = ax.plot_surface(X, Y, Z, cmap=cm.viridis, edgecolor='none', alpha=0.5)
-
-# # Detalhes visuais
-# ax.set_title('Função de Rastrigin (Desafio para PSO)', fontsize=14)
-# ax.set_xlabel('Eixo X')
-# ax.set_ylabel('Eixo Y')
-# ax.set_zlabel('Custo (Fitness)')
-
-# # Adiciona uma barra de cores para indicar a profundidade
-# fig.colorbar(surf, shrink=0.5, aspect=5)
-
-
-# # Marca o Ótimo Global (0,0) com um ponto vermelho
-# ax.scatter(0, 0, 0, color='red', s=50, label='Ótimo Global (0,0)')
-
-# # Plota as partículas geradas
-# part_x = particulas[:, 0]
-# part_y = particulas[:, 1]
-# part_z = rastrigin(part_x, part_y)
-# ax.scatter(part_x, part_y, part_z, color='blue', s=100, label='Partículas', alpha=1)
-
-# ax.legend()
-
-plt.show()
+print("Melhor ponto encontrado:", melhor_ponto)
+print("Valor da função no melhor ponto:", func(melhor_ponto[0], melhor_ponto[1]))
+plot_3d_surface(
+    func=func,
+    x_range=(-500, 500),
+    y_range=(-500, 500),
+    num_points=200,
+    pontos_avaliados=particulas.tolist()
+)
